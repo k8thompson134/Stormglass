@@ -1,6 +1,7 @@
 import { eq, and, gte, desc } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { weatherData, pressureDerivatives } from "../db/schema.js";
+import { logger } from "../logger.js";
 
 type Trend = "rising" | "falling" | "stable";
 
@@ -32,7 +33,13 @@ export async function computePressureDerivatives(
     )
     .orderBy(weatherData.timestamp); // Ascending for easier processing
 
-  if (readings.length < 2) return 0;
+  if (readings.length < 2) {
+    logger.debug(
+      { service: "pressure", userId, location, readings: readings.length },
+      "Not enough pressure readings in the last 7 days to compute derivatives",
+    );
+    return 0;
+  }
 
   // Get existing derivatives to skip duplicates — limited to last 7 days
   const existingDerivatives = await db
@@ -110,6 +117,17 @@ export async function computePressureDerivatives(
   if (newRows.length > 0) {
     await db.insert(pressureDerivatives).values(newRows);
   }
+
+  logger.info(
+    {
+      service: "pressure",
+      userId,
+      location,
+      readings: readings.length,
+      computed: computedCount,
+    },
+    "Computed pressure derivatives",
+  );
 
   return computedCount;
 }
