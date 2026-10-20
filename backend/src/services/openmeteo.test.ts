@@ -25,6 +25,7 @@ function mockDb({ returning = [] as unknown[] } = {}) {
     delete: () => ({ where: () => Promise.resolve(undefined) }),
     insert: () => ({ values: () => Promise.resolve(undefined) }),
   };
+  type Tx = typeof tx;
   return {
     insert: vi.fn(() => ({
       values: () => ({
@@ -33,7 +34,7 @@ function mockDb({ returning = [] as unknown[] } = {}) {
         }),
       }),
     })),
-    transaction: vi.fn(async (fn: (tx: typeof tx) => Promise<void>) => fn(tx)),
+    transaction: vi.fn(async (fn: (t: Tx) => Promise<void>) => fn(tx)),
   };
 }
 
