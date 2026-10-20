@@ -1,13 +1,33 @@
 const API_BASE = "/api";
-const API_TOKEN = import.meta.env.VITE_API_TOKEN;
+
+// The API token is kept on this device (pasted once in Settings), never built
+// into the site: weather reads are public, but symptoms and changing the location
+// need it.
+const TOKEN_KEY = "stormglass-api-token";
+
+export function getApiToken(): string {
+  return localStorage.getItem(TOKEN_KEY) || "";
+}
+
+export function setApiToken(token: string): void {
+  if (token.trim()) localStorage.setItem(TOKEN_KEY, token.trim());
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export const TOKEN_NEEDED_MESSAGE = "Add your API token in Settings to use this.";
 
 const getHeaders = (headers: Record<string, string> = {}) => {
   const h: Record<string, string> = { ...headers };
-  if (API_TOKEN) {
-    h["Authorization"] = `Bearer ${API_TOKEN}`;
+  const token = getApiToken();
+  if (token) {
+    h["Authorization"] = `Bearer ${token}`;
   }
   return h;
 };
+
+function requestFailed(res: Response, what: string): Error {
+  return new Error(res.status === 401 ? TOKEN_NEEDED_MESSAGE : `${what}: ${res.status}`);
+}
 
 export interface CurrentWeather {
   timestamp: string;
@@ -231,7 +251,7 @@ export async function updateLocation(
     headers: getHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ latitude, longitude, name, timezone }),
   });
-  if (!res.ok) throw new Error(`Failed to update location: ${res.status}`);
+  if (!res.ok) throw requestFailed(res, "Failed to update location");
   return res.json();
 }
 
@@ -293,7 +313,7 @@ export async function createSymptomLog(data: {
     headers: getHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error(`Failed to create symptom log: ${res.status}`);
+  if (!res.ok) throw requestFailed(res, "Failed to create symptom log");
   return res.json();
 }
 
@@ -303,7 +323,7 @@ export async function fetchSymptomLogs(
   const res = await fetch(`${API_BASE}/symptoms?days=${days}`, {
     headers: getHeaders(),
   });
-  if (!res.ok) throw new Error(`Failed to fetch symptom logs: ${res.status}`);
+  if (!res.ok) throw requestFailed(res, "Failed to fetch symptom logs");
   const data = await res.json();
   return data.logs;
 }
@@ -313,7 +333,7 @@ export async function deleteSymptomLog(id: string): Promise<void> {
     method: "DELETE",
     headers: getHeaders(),
   });
-  if (!res.ok) throw new Error(`Failed to delete symptom log: ${res.status}`);
+  if (!res.ok) throw requestFailed(res, "Failed to delete symptom log");
 }
 
 export async function exportSymptomLogs(

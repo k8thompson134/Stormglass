@@ -369,7 +369,8 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
           humidity: parseFloat(r.humidity),
           delta1h: d ? parseFloat(d.delta1h) : null,
           trend: d ? d.trend : null,
-          symptomSeverity: s ?? null,
+          // Personal health data: only for requests with the API token.
+          symptomSeverity: request.hasValidToken ? (s ?? null) : null,
           usAqi: a ? parseFloat(a.usAqi) : null,
           pm25: a ? parseFloat(a.pm25) : null,
         };

@@ -7,6 +7,7 @@ import fastifyRateLimit from "@fastify/rate-limit";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import type { FastifyInstance } from "fastify";
+import { registerAuth } from "./auth.js";
 
 import { ensureDefaultUser } from "./db/seed.js";
 import { weatherRoutes } from "./api/weather.js";
@@ -37,20 +38,8 @@ await app.register(fastifyRateLimit, {
   timeWindow: "1 minute",
 });
 
-// Auth: bearer token check on /api/* routes (skipped when API_TOKEN is not set)
-if (env.API_TOKEN) {
-  app.addHook("onRequest", async (request, reply) => {
-    const url = request.url;
-    // Skip auth for health check and static files
-    if (!url.startsWith("/api/")) return;
-
-    const authHeader = request.headers.authorization;
-    if (!authHeader || authHeader !== `Bearer ${env.API_TOKEN}`) {
-      return reply.status(401).send({ error: "Unauthorized" });
-    }
-  });
-  app.log.info("API token auth enabled");
-}
+registerAuth(app, env.API_TOKEN);
+if (env.API_TOKEN) app.log.info("API token auth enabled (public read routes open)");
 
 // Routes
 app.get("/health", async (request, reply) => {
