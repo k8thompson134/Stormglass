@@ -24,7 +24,9 @@ export function isPublicRoute(method: string, route: string | undefined): boolea
   if (!route) return false;
   // Push alerts are open to any visitor and scoped by their own subscription endpoint.
   if (route.startsWith("/api/push/")) return true;
-  return PUBLIC_ROUTES.has(`${method} ${route}`);
+  // Fastify answers HEAD on every GET route, so a public GET is public for HEAD too
+  // (uptime monitors probe with HEAD).
+  return PUBLIC_ROUTES.has(`${method === "HEAD" ? "GET" : method} ${route}`);
 }
 
 // With no token configured (local dev) every request counts as authorized.

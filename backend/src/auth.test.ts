@@ -37,6 +37,12 @@ describe("registerAuth", () => {
     expect((await app.inject({ url: "/api/symptoms", headers: bearer })).statusCode).toBe(200);
   });
 
+  it("treats HEAD on a public GET route as public, and HEAD on a private one as private", async () => {
+    const app = buildApp("secret");
+    expect((await app.inject({ method: "HEAD", url: "/api/weather/history" })).statusCode).toBe(200);
+    expect((await app.inject({ method: "HEAD", url: "/api/symptoms" })).statusCode).toBe(401);
+  });
+
   it("leaves push subscriptions and non-API paths open", async () => {
     const app = buildApp("secret");
     expect((await app.inject({ method: "POST", url: "/api/push/subscribe" })).statusCode).toBe(200);
