@@ -44,7 +44,7 @@ Authorization: Bearer <API_TOKEN>
 
 #### GET /api/weather/current
 
-**Response** `200 OK` — Current conditions, derivative, AQI, geomagnetic, pollen (or `null` when unavailable).
+**Response** `200 OK` — Current conditions, derivative, AQI, geomagnetic, pollen (or `null` when unavailable). `aqi.source` names the main pollutant and likely cause; `aqi.subIndices` holds the US AQI for each pollutant (`pm25`, `pm10`, `ozone`, `no2`, `so2`, `co`), or `null` for older rows.
 
 **Errors**
 
@@ -77,7 +77,10 @@ Authorization: Bearer <API_TOKEN>
 **Response** `200 OK`
 
 ```json
-{ "series": [...], "count": N, "threshold": 100, "safeWindows": [...], "nextSafeWindow": {...} | null, "categoryCrossing": {...} | null }
+{ "series": [...], "count": N, "threshold": 100, "safeWindows": [...], "nextSafeWindow": {...} | null, "categoryCrossing": {..., "source": {...} | null} | null, "currentSource": {...} | null }
+```
+
+`source` / `currentSource` name the main pollutant and likely cause at the crossing hour and the current hour (`{ mainPollutant, cause, pollutantLabel, causeLabel, summary }`), or `null` for rows stored before pollutant data was kept.
 ```
 
 **Errors**
@@ -93,7 +96,7 @@ Authorization: Bearer <API_TOKEN>
 | `days` | number | 90 | Lookback window (1-365). |
 | `threshold` | number | 100 | US AQI ceiling counted as "bad" (0-500). |
 
-**Response** `200 OK` — cumulative burden summary over actual past readings only (never forecast rows).
+**Response** `200 OK` — cumulative burden summary over actual past readings only (never forecast rows). Includes `daysWithSource` and `byCause` (each day counted under the cause at its worst hour; only days with stored pollutant data count).
 
 **Errors**
 
@@ -108,6 +111,8 @@ Authorization: Bearer <API_TOKEN>
 | POST | `/api/symptoms` | Yes* | Log a symptom entry with an environmental snapshot attached. |
 | GET | `/api/symptoms` | Yes* | List symptom logs (`?days=` window, default 30, max 365). |
 | DELETE | `/api/symptoms/:id` | Yes* | Delete a symptom log. |
+| POST | `/api/symptoms/daily-summaries` | Yes* | Upsert per-day summaries from another tracker (Lair). |
+| GET | `/api/insights/air-symptoms` | Yes* | How often bad days and crash days follow each kind of air event. |
 
 #### POST /api/symptoms
 
@@ -118,8 +123,9 @@ Authorization: Bearer <API_TOKEN>
 | `severity` | integer (1-10) | Yes | Symptom severity. |
 | `tags` | string[] | Yes | Condition tags (see `constants/conditions.ts`). |
 | `notes` | string | No | Free-text notes. |
+| `timestamp` | ISO string | No | For logging an earlier day (within 365 days, not in the future). Omit for "now". |
 
-**Response** `201 Created` — the inserted log row, including `environmentalSnapshot`.
+**Response** `201 Created` — the inserted log row, including `environmentalSnapshot`. A log more than an hour in the past gets `environmentalSnapshot: null` (current conditions would be wrong for it); analysis matches it to that day's air record instead.
 
 **Errors**
 
@@ -138,6 +144,16 @@ Authorization: Bearer <API_TOKEN>
 
 - **404** — `{ "error": "Symptom log not found" }`.
 - **503** — `{ "error": "Server not initialized" }`.
+
+#### POST /api/symptoms/daily-summaries
+
+**Body** (JSON) — `{ "source": "lair", "days": [{ "date": "YYYY-MM-DD", "worstSeverity": 1-10 | null, "crash": boolean }, ...] }`, 1-1000 days. Upserts by (source, date), so re-sending a range is safe. No symptom text is accepted. Sent by Lair's `scripts/push_stormglass_daily.py`.
+
+**Response** `200 OK` — `{ "upserted": N }`. **400** on any malformed day (nothing is written).
+
+#### GET /api/insights/air-symptoms
+
+**Response** `200 OK` — `{ from, to, loggedDays, badDayCutoff, badDayShare, rows: [...] }`. Each row: `event` (`wildfire_smoke`, `dust`, `smog`, `traffic_industry`, `particles_unattributed`, `aqi_75_plus`), `lag` (0-2 days), `outcome` (`bad_day` = worst severity in the top quarter of logged days; `crash_day`), `eventDays`, `afterEvent` / `otherwise` (`{ hits, days }` over logged days), `shiftP` (circular-shift chance check) and `enoughData` (5+ logged days after events). Days with no log are left out, never counted as fine. Uses `air_days` (backfilled a year on first sync, then nightly at 3:15) merged with Lair's daily summaries and Stormglass's own logs. **404** before any air records exist.
 
 ---
 

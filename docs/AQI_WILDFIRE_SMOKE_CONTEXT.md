@@ -46,6 +46,48 @@ made it more local (PurpleAir hyperlocal overlay) and more useful during wildfir
   smoke" signature: PM2.5 ≥20, PM2.5/PM10 ratio ≥0.65, NO2 ≤15ppb, SO2 ≤5ppb (smoke is
   almost pure particulate; traffic/industrial pollution has more gaseous NO2/SO2).
   Labeled "likely" in all UI copy — it's a heuristic, not a certainty.
+- `backend/src/utils/aqiSource.ts` — names what is driving the AQI and its likely
+  cause. Open-Meteo returns a US AQI sub-index per pollutant (`us_aqi_pm2_5`,
+  `us_aqi_ozone`, ...); all six are stored per row (`aqi_pm25`, `aqi_pm10`,
+  `aqi_ozone`, `aqi_no2`, `aqi_so2`, `aqi_co`), the highest one as
+  `main_pollutant`, along with the CAMS `dust` field (µg/m³). All eight columns are
+  nullable (migration 0013); older rows have none and get no source text. A missing
+  sub-index stays null rather than 0. `describeAqiSource()` turns a row into `{ mainPollutant, cause, summary }`.
+  The main pollutant uses the sub-indices (same 24h/8h averaging as the headline
+  AQI); the cause rules use hourly concentrations:
+  - PM2.5 or PM10 with dust ≥ 20 µg/m³ → likely dust (PM2.5's sub-index is steeper
+    than PM10's, so PM2.5 sets the AQI even in most dust events)
+  - PM2.5 + the `looksLikeWildfireSmoke()` profile from `smoke.ts` → likely wildfire smoke
+  - PM10 with PM2.5/PM10 < 0.5 → likely dust
+  - ozone → likely smog
+  - NO2 / SO2 / CO → likely traffic or industrial pollution
+  - anything else, or AQI ≤ 50 → pollutant only, no cause
+  When PurpleAir reads higher than the model, the main pollutant is PM2.5, because
+  PurpleAir only measures particulate. The AQI push alerts (`alert-checks.ts` →
+  `push.ts`) put the summary at the start of the body so it survives lock-screen
+  truncation; the crossing alert describes the forecast hour of the crossing, not
+  the current hour.
+- Where it surfaces:
+  - `/api/weather/current` returns `aqi.source` (with `pollutantLabel` and
+    `causeLabel`) and `aqi.subIndices`; `/api/briefing` returns `aqi.source`.
+  - `/api/weather/aqi-forecast` returns `categoryCrossing.source` (the crossing
+    hour) and `currentSource`; the outlook banner in `AQIForecastChart.tsx` leads its
+    detail line with the summary.
+  - `/api/weather/aqi-burden` returns `daysWithSource` and `byCause` (each day
+    counts toward the cause at its peak hour). `AQISeasonSummary.tsx` shows the
+    breakdown only once 3+ days have source data, worded as "N of M days with
+    pollutant data" so early zeros don't read as a claim.
+  - `AirSourceCard.tsx` ("What's in the Air", between the forecast chart and the
+    season summary): cause headline with an inline SVG icon, a stat tile per
+    pollutant sub-index (same tile style as Current Conditions; the main pollutant's
+    tile is tinted by its category), a particle trend line from
+    `smokeTrend` (only when PM2.5/PM10 lead, since the trend tracks PM2.5 only), and
+    a cause-specific action. When PurpleAir wins, the PM2.5 tile shows the sensor
+    reading. Renders nothing for rows without source data.
+  - The AQI row in `CurrentConditions.tsx` and `getAQIRisk()`'s description show the
+    one-line summary.
+- Note on units: Open-Meteo returns NO2/SO2 in µg/m³, not ppb, so the smoke
+  profile's "15 ppb" NO2 ceiling is effectively ~8 ppb (stricter than intended).
 - `backend/src/api/weather.ts` (`GET /api/weather/current`) — merges both new pieces
   into the response: `aqi.hyperlocal` and `aqi.smokeTrend` (both nullable).
 - `backend/src/api/briefing.ts` (`GET /api/briefing`) — also computes and includes
@@ -115,3 +157,28 @@ schema changes, no new tables, no migration.
 - Persist `hyperlocal` readings for historical charting (would need a schema
   change/migration; deliberately avoided for now to keep this a lower-risk,
   live-only overlay).
+
+## Air events and symptoms
+
+- `backend/src/utils/airDays.ts` builds one record per local day from Open-Meteo
+  hourly data: worst AQI, the cause at the worst hour, and hours at AQI 51+ for each
+  kind (the four causes plus `particles_unattributed`, PM-led air the rules can't
+  attribute). Days are bucketed on the local date in the API's time strings
+  (`timezone` set to the user's zone), never through `new Date()`.
+- `backend/src/services/airDays.ts` stores them in `air_days` (migration 0014): a
+  year of history on the first sync for a location, then the last 3 days on startup
+  and nightly at 3:15.
+- `daily_symptom_summaries` (migration 0014) holds per-day worst severity and crash
+  flag pushed by Lair (`lair/scripts/push_stormglass_daily.py`, using Lair's shared
+  crash-day rule). No symptom text.
+- `backend/src/utils/airSymptomAnalysis.ts` compares, for each event kind, lag
+  (0-2 days) and outcome (bad day = top quarter of the person's own logged worst
+  severities; crash day), the rate after event days against other logged days.
+  Unlogged days are left out. A circular-shift test (shifts of 7+ days, air timeline
+  moved against fixed symptoms) gives the chance check. All definitions are fixed
+  constants at the top of the file; they were set before looking at real results.
+- Known limits: model air only (PurpleAir has no history), season and heat overlap
+  with particle days, and about 36 comparisons are reported, so one or two will pass
+  the chance check by luck.
+- Symptom logs can be backdated (`timestamp` on `POST /api/symptoms`, "Earlier day"
+  in the logger); backdated logs get no current-conditions snapshot.
