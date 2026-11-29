@@ -71,12 +71,14 @@ export interface AqiAlertPayload {
   usAqi: number;
   at: string;
   clearAt: string | null;
+  sourceSummary: string | null;
 }
 
 export interface CurrentAqiBadPayload {
   category: string;
   usAqi: number;
   clearAt: string | null;
+  sourceSummary: string | null;
 }
 
 function formatTime(d: Date): string {
@@ -345,7 +347,12 @@ export async function sendAqiCrossingAlert(
 ): Promise<void> {
   const guidance = CATEGORY_GUIDANCE[payload.toCategory];
   const window = formatAqiWindow(new Date(payload.at), payload.clearAt);
-  const body = `${lowerCategory(payload.toCategory)} levels ${window} (AQI up to ${payload.usAqi})${guidance ? ` -- ${guidance}` : ""}`;
+  // Source goes first so it survives lock-screen truncation after ~2 lines.
+  const source = payload.sourceSummary ? `${payload.sourceSummary}. ` : "";
+  const levels = `${lowerCategory(payload.toCategory)} levels ${window} (AQI up to ${payload.usAqi})${guidance ? ` -- ${guidance}` : ""}`;
+  const body = source
+    ? `${source}${levels.charAt(0).toUpperCase()}${levels.slice(1)}`
+    : levels;
   const dedupKey = `${payload.toCategory}::${payload.at.slice(0, 10)}`;
 
   await dispatchAlert({
@@ -380,7 +387,8 @@ export async function sendCurrentAqiBadAlert(
   const clearClause = payload.clearAt
     ? ` -- expected to ease by ~${formatTime(new Date(payload.clearAt))}`
     : "";
-  const body = `AQI ${payload.usAqi} right now (${lowerCategory(payload.category)})${clearClause}${guidance ? `. ${guidance.charAt(0).toUpperCase()}${guidance.slice(1)}.` : ""}`;
+  const source = payload.sourceSummary ? `${payload.sourceSummary}. ` : "";
+  const body = `${source}AQI ${payload.usAqi} right now (${lowerCategory(payload.category)})${clearClause}${guidance ? `. ${guidance.charAt(0).toUpperCase()}${guidance.slice(1)}.` : ""}`;
 
   await dispatchAlert({
     type: "aqi_current",

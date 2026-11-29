@@ -8,6 +8,7 @@ import {
   classifyAqiCategory,
   CATEGORY_ORDER,
 } from "../utils/aqiWindows.js";
+import { describeAqiSource, type AqiSourceRow } from "../utils/aqiSource.js";
 import {
   isPushConfigured,
   sendAqiCrossingAlert,
@@ -46,9 +47,8 @@ import {
 } from "../db/schema.js";
 import { logger } from "../logger.js";
 
-interface AqiPoint {
+interface AqiPoint extends AqiSourceRow {
   timestamp: Date;
-  usAqi: number;
 }
 
 export interface AqiWindow {
@@ -74,6 +74,12 @@ export async function fetchAqiWindow(
     .select({
       timestamp: airQualityData.timestamp,
       usAqi: airQualityData.usAqi,
+      mainPollutant: airQualityData.mainPollutant,
+      pm25: airQualityData.pm25,
+      pm10: airQualityData.pm10,
+      no2: airQualityData.no2,
+      so2: airQualityData.so2,
+      dust: airQualityData.dust,
     })
     .from(airQualityData)
     .where(
@@ -91,6 +97,12 @@ export async function fetchAqiWindow(
   const points = rows.map((r) => ({
     timestamp: r.timestamp,
     usAqi: parseFloat(r.usAqi),
+    mainPollutant: r.mainPollutant,
+    pm25: parseFloat(r.pm25),
+    pm10: parseFloat(r.pm10),
+    no2: parseFloat(r.no2),
+    so2: parseFloat(r.so2),
+    dust: r.dust === null ? null : parseFloat(r.dust),
   }));
   const pastPoints = points.filter((p) => p.timestamp <= now);
   const currentPoint = pastPoints[pastPoints.length - 1] ?? points[0];
@@ -498,11 +510,19 @@ export async function checkAqiCategoryCrossing(
         crossing.at,
         toCategoryIdx,
       );
+      // Describe the air at the crossing hour, not now -- the forecast can be
+      // heading into a different pollutant mix than the current reading.
+      const crossingPoint = futurePoints.find(
+        (p) => p.timestamp.getTime() === crossing.at.getTime(),
+      );
       await sendAqiCrossingAlert({
         toCategory: crossing.toCategory,
         usAqi: crossing.usAqi,
         at: crossing.at.toISOString(),
         clearAt: clearAt ? clearAt.toISOString() : null,
+        sourceSummary: crossingPoint
+          ? (describeAqiSource(crossingPoint)?.summary ?? null)
+          : null,
       });
     } else if (!crossing) {
       await clearAqiCrossingDedupState();
@@ -530,6 +550,7 @@ export async function checkAqiCategoryCrossing(
         category: currentCategory,
         usAqi: currentPoint.usAqi,
         clearAt: clearAt ? clearAt.toISOString() : null,
+        sourceSummary: describeAqiSource(currentPoint)?.summary ?? null,
       });
     } else {
       await clearCurrentAqiBadDedupState();
