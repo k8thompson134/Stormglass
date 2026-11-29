@@ -192,6 +192,11 @@ export interface AQIData {
   co: number;
   hyperlocal?: AQIHyperlocal | null;
   smokeTrend?: AQISmokeTrend | null;
+  source?: {
+    mainPollutant: string;
+    cause: string | null;
+    summary: string;
+  } | null;
 }
 
 export function getAQIRisk(aqiData: AQIData | null): HealthRisk {
@@ -269,7 +274,8 @@ export function getAQIRisk(aqiData: AQIData | null): HealthRisk {
 
   const aqiCategory = classifyAqiCategory(effectiveAqi);
   risk.trigger = `US AQI ${effectiveAqi} — ${aqiCategory}`;
-  risk.description = `Current US AQI is ${effectiveAqi} (${aqiCategory})${hyperlocal ? ", from nearby ground sensors" : ""}. ${risk.description}`;
+  const sourceClause = aqiData.source ? ` ${aqiData.source.summary}.` : "";
+  risk.description = `Current US AQI is ${effectiveAqi} (${aqiCategory})${hyperlocal ? ", from nearby ground sensors" : ""}.${sourceClause} ${risk.description}`;
 
   return risk;
 }

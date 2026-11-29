@@ -13,6 +13,7 @@ import {
 import { getCurrentConfig } from "../services/runtime-config.js";
 import { fetchHyperlocalAQI } from "../services/purpleair.js";
 import { analyzeSmokeTrend } from "../utils/smoke.js";
+import { describeAqiSource, type AqiSourceRow } from "../utils/aqiSource.js";
 import {
   findSafeWindows,
   nextSafeWindow,
@@ -22,6 +23,32 @@ import {
   type AqiCategory,
 } from "../utils/aqiWindows.js";
 import { summarizeAqiBurden } from "../utils/aqiBurden.js";
+
+function parseNullable(value: string | null): number | null {
+  return value === null ? null : parseFloat(value);
+}
+
+interface AqiSourceDbRow {
+  usAqi: string;
+  mainPollutant: string | null;
+  pm25: string;
+  pm10: string;
+  no2: string;
+  so2: string;
+  dust: string | null;
+}
+
+function toSourceRow(r: AqiSourceDbRow): AqiSourceRow {
+  return {
+    usAqi: parseFloat(r.usAqi),
+    mainPollutant: r.mainPollutant,
+    pm25: parseFloat(r.pm25),
+    pm10: parseFloat(r.pm10),
+    no2: parseFloat(r.no2),
+    so2: parseFloat(r.so2),
+    dust: parseNullable(r.dust),
+  };
+}
 
 interface HistoryQuery {
   hours?: string;
@@ -218,6 +245,18 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
             co: parseFloat(aqi.co),
             hyperlocal: hyperlocalAqi,
             smokeTrend,
+            subIndices:
+              aqi.aqiPm25 === null
+                ? null
+                : {
+                    pm25: parseNullable(aqi.aqiPm25),
+                    pm10: parseNullable(aqi.aqiPm10),
+                    ozone: parseNullable(aqi.aqiOzone),
+                    no2: parseNullable(aqi.aqiNo2),
+                    so2: parseNullable(aqi.aqiSo2),
+                    co: parseNullable(aqi.aqiCo),
+                  },
+            source: describeAqiSource(toSourceRow(aqi), hyperlocalAqi?.usAqi),
           }
         : null,
       geomagnetic: geomagnetic
@@ -482,6 +521,10 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
           usAqi: airQualityData.usAqi,
           pm25: airQualityData.pm25,
           pm10: airQualityData.pm10,
+          no2: airQualityData.no2,
+          so2: airQualityData.so2,
+          dust: airQualityData.dust,
+          mainPollutant: airQualityData.mainPollutant,
         })
         .from(airQualityData)
         .where(
@@ -532,6 +575,14 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
         futurePoints,
         now,
       );
+      const crossingRow = categoryCrossing
+        ? rows.find(
+            (r) => r.timestamp.getTime() === categoryCrossing.at.getTime(),
+          )
+        : undefined;
+      const currentRow = rows.find(
+        (r) => r.timestamp.getTime() === currentPoint.timestamp.getTime(),
+      );
 
       return {
         series,
@@ -561,7 +612,13 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
               toCategory: categoryCrossing.toCategory,
               at: categoryCrossing.at.toISOString(),
               usAqi: categoryCrossing.usAqi,
+              source: crossingRow
+                ? describeAqiSource(toSourceRow(crossingRow))
+                : null,
             }
+          : null,
+        currentSource: currentRow
+          ? describeAqiSource(toSourceRow(currentRow))
           : null,
       };
     },
@@ -593,6 +650,12 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
         .select({
           timestamp: airQualityData.timestamp,
           usAqi: airQualityData.usAqi,
+          pm25: airQualityData.pm25,
+          pm10: airQualityData.pm10,
+          no2: airQualityData.no2,
+          so2: airQualityData.so2,
+          dust: airQualityData.dust,
+          mainPollutant: airQualityData.mainPollutant,
         })
         .from(airQualityData)
         .where(
@@ -632,6 +695,7 @@ export async function weatherRoutes(app: FastifyInstance): Promise<void> {
         rows.map((r) => ({
           timestamp: r.timestamp,
           usAqi: parseFloat(r.usAqi),
+          source: describeAqiSource(toSourceRow(r)),
         })),
         threshold,
         timeZone,

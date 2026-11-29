@@ -10,6 +10,7 @@ import {
 } from "../db/schema.js";
 import { getCurrentConfig } from "../services/runtime-config.js";
 import { analyzeSmokeTrend } from "../utils/smoke.js";
+import { describeAqiSource } from "../utils/aqiSource.js";
 import { fetchHyperlocalAQI } from "../services/purpleair.js";
 import {
   getMigraineRisk,
@@ -216,6 +217,18 @@ export async function briefingRoutes(app: FastifyInstance): Promise<void> {
           co: parseFloat(aqi.co),
           hyperlocal: hyperlocalAqi,
           smokeTrend,
+          source: describeAqiSource(
+            {
+              usAqi: parseFloat(aqi.usAqi),
+              mainPollutant: aqi.mainPollutant,
+              pm25: parseFloat(aqi.pm25),
+              pm10: parseFloat(aqi.pm10),
+              no2: parseFloat(aqi.no2),
+              so2: parseFloat(aqi.so2),
+              dust: aqi.dust === null ? null : parseFloat(aqi.dust),
+            },
+            hyperlocalAqi?.usAqi,
+          ),
         }
       : null;
 

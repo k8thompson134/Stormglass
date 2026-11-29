@@ -134,4 +134,71 @@ describe("summarizeAqiBurden", () => {
       expect(result.dailyMax[0].date).toBe("2026-07-01");
     });
   });
+
+  describe("cause breakdown", () => {
+    const at = (iso: string) => new Date(iso);
+
+    it("counts each day by the cause at its peak hour", () => {
+      const result = summarizeAqiBurden(
+        [
+          {
+            timestamp: at("2026-07-01T10:00:00Z"),
+            usAqi: 60,
+            source: { cause: "smog" },
+          },
+          {
+            timestamp: at("2026-07-01T18:00:00Z"),
+            usAqi: 160,
+            source: { cause: "wildfire_smoke" },
+          },
+          {
+            timestamp: at("2026-07-02T15:00:00Z"),
+            usAqi: 120,
+            source: { cause: "smog" },
+          },
+        ],
+        100,
+      );
+      expect(result.daysWithSource).toBe(2);
+      expect(result.byCause).toEqual({
+        wildfire_smoke: 1,
+        dust: 0,
+        smog: 1,
+        traffic_industry: 0,
+      });
+    });
+
+    it("leaves days whose peak has no source data out of daysWithSource", () => {
+      const result = summarizeAqiBurden(
+        [
+          { timestamp: at("2026-07-01T10:00:00Z"), usAqi: 90 },
+          { timestamp: at("2026-07-02T10:00:00Z"), usAqi: 90, source: null },
+          {
+            timestamp: at("2026-07-03T10:00:00Z"),
+            usAqi: 90,
+            source: { cause: "dust" },
+          },
+        ],
+        100,
+      );
+      expect(result.totalDaysTracked).toBe(3);
+      expect(result.daysWithSource).toBe(1);
+      expect(result.byCause.dust).toBe(1);
+    });
+
+    it("counts a good-air day with source data but no cause", () => {
+      const result = summarizeAqiBurden(
+        [
+          {
+            timestamp: at("2026-07-01T10:00:00Z"),
+            usAqi: 30,
+            source: { cause: null },
+          },
+        ],
+        100,
+      );
+      expect(result.daysWithSource).toBe(1);
+      expect(Object.values(result.byCause).every((n) => n === 0)).toBe(true);
+    });
+  });
 });

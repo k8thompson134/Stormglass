@@ -272,6 +272,33 @@ describe("GET /api/weather/aqi-forecast", () => {
     await app.close();
   });
 
+  it("describes the crossing hour's source, not the current hour's", async () => {
+    const now = Date.now();
+    const hr = (n: number) => new Date(now + n * 3600_000);
+    const base = { pm25: "10", pm10: "12", no2: "20", so2: "3", dust: "0" };
+    (db.select as ReturnType<typeof vi.fn>).mockImplementation(
+      queueSelects([
+        [
+          { ...base, timestamp: hr(-1), usAqi: "45", mainPollutant: null },
+          { ...base, timestamp: hr(2), usAqi: "180", mainPollutant: "ozone" },
+        ],
+      ]),
+    );
+
+    const app = await buildApp();
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/weather/aqi-forecast",
+    });
+
+    const body = response.json();
+    expect(body.categoryCrossing.source.cause).toBe("smog");
+    expect(body.categoryCrossing.source.causeLabel).toBe("Likely smog");
+    // Current row predates stored pollutant data.
+    expect(body.currentSource).toBeNull();
+    await app.close();
+  });
+
   it("reports categoryCrossing: null when nothing in the forecast is worse than now", async () => {
     const now = Date.now();
     const hr = (n: number) => new Date(now + n * 3600_000);
