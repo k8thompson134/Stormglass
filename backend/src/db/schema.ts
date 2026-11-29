@@ -318,3 +318,50 @@ export const pushNotificationLog = pgTable(
   }),
 );
 
+// One row per local calendar day per location, built from Open-Meteo hourly air
+// data (see utils/airDays.ts). Backfilled from history, so symptom analysis can
+// cover days before the regular poll existed.
+export const airDays = pgTable(
+  "air_days",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    location: text("location").notNull(),
+    date: text("date").notNull(), // YYYY-MM-DD, local to the location
+    peakAqi: numeric("peak_aqi", { precision: 5, scale: 2 }).notNull(),
+    peakMainPollutant: text("peak_main_pollutant"),
+    peakCause: text("peak_cause"),
+    hoursModeratePlus: integer("hours_moderate_plus").notNull(),
+    kindHours: jsonb("kind_hours").$type<Record<string, number>>().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdLocationDateUnique: unique(
+      "air_days_user_id_location_date_unique",
+    ).on(table.userId, table.location, table.date),
+  }),
+);
+
+// Per-day symptom summaries pushed from another tracker (Lair). Only the day's
+// worst severity and whether it was a crash day -- no symptom text.
+export const dailySymptomSummaries = pgTable(
+  "daily_symptom_summaries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    source: text("source").notNull(),
+    date: text("date").notNull(), // YYYY-MM-DD in the source's local time
+    worstSeverity: integer("worst_severity"), // 1-10; null when none was recorded
+    crash: boolean("crash").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    userIdSourceDateUnique: unique(
+      "daily_symptom_summaries_user_id_source_date_unique",
+    ).on(table.userId, table.source, table.date),
+  }),
+);

@@ -13,6 +13,7 @@ import { ensureDefaultUser } from "./db/seed.js";
 import { weatherRoutes } from "./api/weather.js";
 import { settingsRoutes } from "./api/settings.js";
 import { symptomRoutes } from "./api/symptoms.js";
+import { insightsRoutes } from "./api/insights.js";
 import { briefingRoutes } from "./api/briefing.js";
 import { pushRoutes } from "./api/push.js";
 import { startWeatherPolling, stopPolling } from "./jobs/weather-poll.js";
@@ -39,7 +40,8 @@ await app.register(fastifyRateLimit, {
 });
 
 registerAuth(app, env.API_TOKEN);
-if (env.API_TOKEN) app.log.info("API token auth enabled (public read routes open)");
+if (env.API_TOKEN)
+  app.log.info("API token auth enabled (public read routes open)");
 
 // Routes
 app.get("/health", async (request, reply) => {
@@ -71,6 +73,7 @@ app.addHook("onRequest", async (request, reply) => {
 await app.register(weatherRoutes);
 await app.register(settingsRoutes);
 await app.register(symptomRoutes);
+await app.register(insightsRoutes);
 await app.register(briefingRoutes);
 await app.register(pushRoutes);
 

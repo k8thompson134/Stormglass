@@ -28,6 +28,12 @@ const SEVERITY_COLORS: Record<number, string> = {
   10: "bg-red-600",
 };
 
+function localDateString(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function SymptomLogger({
   open,
   onClose,
@@ -38,6 +44,8 @@ export default function SymptomLogger({
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [customTag, setCustomTag] = useState("");
   const [notes, setNotes] = useState("");
+  // null = now; otherwise a YYYY-MM-DD local date being backfilled.
+  const [entryDate, setEntryDate] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +98,10 @@ export default function SymptomLogger({
         severity,
         tags: selectedTags,
         notes: notes.trim() || undefined,
+        // Noon local time keeps the entry on the chosen day in any timezone math.
+        timestamp: entryDate
+          ? new Date(`${entryDate}T12:00:00`).toISOString()
+          : undefined,
       });
       setSuccess(true);
       setTimeout(() => {
@@ -98,6 +110,7 @@ export default function SymptomLogger({
         setSelectedTags([]);
         setCustomTag("");
         setNotes("");
+        setEntryDate(null);
         onLogged();
         onClose();
       }, 1500);
@@ -148,6 +161,44 @@ export default function SymptomLogger({
         </div>
 
         <div className="p-5 space-y-5 pb-8 sm:pb-5">
+          {/* Day */}
+          <div>
+            <label className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-2">
+              Day
+            </label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setEntryDate(null)}
+                aria-pressed={entryDate === null}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md border ${entryDate === null ? "bg-blue-600 text-white border-blue-500" : "text-gray-400 border-[#1e2d45]"}`}
+              >
+                Now
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryDate(entryDate ?? localDateString(-1))}
+                aria-pressed={entryDate !== null}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md border ${entryDate !== null ? "bg-blue-600 text-white border-blue-500" : "text-gray-400 border-[#1e2d45]"}`}
+              >
+                Earlier day
+              </button>
+              {entryDate !== null && (
+                <input
+                  type="date"
+                  aria-label="Day this entry is for"
+                  value={entryDate}
+                  min={localDateString(-365)}
+                  max={localDateString(0)}
+                  onChange={(e) =>
+                    e.target.value && setEntryDate(e.target.value)
+                  }
+                  className="bg-[#0f172a] border border-[#1e2d45] rounded-lg px-3 py-1.5 text-xs text-gray-200 focus:outline-none focus:border-blue-500/50 [color-scheme:dark]"
+                />
+              )}
+            </div>
+          </div>
+
           {/* Severity */}
           <div>
             <label className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block mb-2">

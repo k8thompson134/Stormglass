@@ -5,6 +5,7 @@ import { fetchAirQualityData } from "../services/airquality.js";
 import { fetchGeomagneticData } from "../services/geomagnetic.js";
 import { fetchPollenData } from "../services/pollen.js";
 import { pruneNotificationLog } from "../services/push.js";
+import { syncAirDays } from "../services/airDays.js";
 import {
   type PollConfig,
   getCurrentConfig,
@@ -28,6 +29,7 @@ import { logger } from "../logger.js";
 
 let currentTask: cron.ScheduledTask | null = null;
 let retentionTask: cron.ScheduledTask | null = null;
+let airDaysTask: cron.ScheduledTask | null = null;
 
 /**
  * Unwraps a settled result, logging+returning a fallback on rejection instead of
@@ -136,6 +138,16 @@ export function startWeatherPolling(config: PollConfig): void {
 
   logger.info({ service: "weather-poll" }, "Scheduled every 30 minutes");
 
+  // Daily air records for symptom analysis. Reads the current config at run time,
+  // so a later location change is picked up without rescheduling.
+  if (!airDaysTask) {
+    syncAirDays(config);
+    airDaysTask = cron.schedule("15 3 * * *", () => {
+      const current = getCurrentConfig();
+      if (current) syncAirDays(current);
+    });
+  }
+
   // Retention is independent of location/config, so it's only ever started here
   // (not re-scheduled on restartWeatherPolling's location changes) -- guard against
   // double-scheduling if startWeatherPolling somehow ran twice.
@@ -205,6 +217,8 @@ export async function restartWeatherPolling(
 
   // Fetch data for new location before returning
   await runPoll(mergedConfig);
+  // Background: a new location's first sync fetches a year of history.
+  syncAirDays(mergedConfig);
 
   // Then schedule recurring polls
   currentTask = cron.schedule("*/30 * * * *", () => {
@@ -230,5 +244,9 @@ export function stopPolling(): void {
   if (retentionTask) {
     retentionTask.stop();
     retentionTask = null;
+  }
+  if (airDaysTask) {
+    airDaysTask.stop();
+    airDaysTask = null;
   }
 }

@@ -324,6 +324,7 @@ export async function createSymptomLog(data: {
   severity: number;
   tags: string[];
   notes?: string;
+  timestamp?: string; // ISO; omit to log "now"
 }): Promise<SymptomLogEntry> {
   const res = await fetch(`${API_BASE}/symptoms`, {
     method: "POST",
