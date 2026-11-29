@@ -2,6 +2,7 @@ import { eq, and, gt } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { airQualityData } from "../db/schema.js";
 import { logger } from "../logger.js";
+import { pickMainPollutant } from "../utils/aqiSource.js";
 
 const BASE_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const FETCH_TIMEOUT_MS = 15_000;
@@ -15,6 +16,13 @@ const HOURLY_VARS = [
   "nitrogen_dioxide",
   "sulphur_dioxide",
   "ozone",
+  "dust",
+  "us_aqi_pm2_5",
+  "us_aqi_pm10",
+  "us_aqi_ozone",
+  "us_aqi_nitrogen_dioxide",
+  "us_aqi_sulphur_dioxide",
+  "us_aqi_carbon_monoxide",
 ].join(",");
 
 interface AQHourly {
@@ -27,6 +35,13 @@ interface AQHourly {
   nitrogen_dioxide: (number | null)[];
   sulphur_dioxide: (number | null)[];
   ozone: (number | null)[];
+  dust: (number | null)[];
+  us_aqi_pm2_5: (number | null)[];
+  us_aqi_pm10: (number | null)[];
+  us_aqi_ozone: (number | null)[];
+  us_aqi_nitrogen_dioxide: (number | null)[];
+  us_aqi_sulphur_dioxide: (number | null)[];
+  us_aqi_carbon_monoxide: (number | null)[];
 }
 
 interface AQResponse {
@@ -34,6 +49,12 @@ interface AQResponse {
   longitude: number;
   timezone: string;
   hourly: AQHourly;
+}
+
+// Unlike the concentrations above (?? 0), a missing sub-index stays null so the UI
+// hides its bar instead of drawing a zero.
+function nullableString(value: number | null): string | null {
+  return value === null ? null : String(value);
 }
 
 export async function fetchAirQualityData(
@@ -85,6 +106,21 @@ export async function fetchAirQualityData(
       co: String(hourly.carbon_monoxide[i] ?? 0),
       usAqi: String(usAqi),
       europeanAqi: String(hourly.european_aqi[i] ?? 0),
+      mainPollutant: pickMainPollutant({
+        pm25: hourly.us_aqi_pm2_5[i],
+        pm10: hourly.us_aqi_pm10[i],
+        ozone: hourly.us_aqi_ozone[i],
+        no2: hourly.us_aqi_nitrogen_dioxide[i],
+        so2: hourly.us_aqi_sulphur_dioxide[i],
+        co: hourly.us_aqi_carbon_monoxide[i],
+      }),
+      dust: nullableString(hourly.dust[i]),
+      aqiPm25: nullableString(hourly.us_aqi_pm2_5[i]),
+      aqiPm10: nullableString(hourly.us_aqi_pm10[i]),
+      aqiOzone: nullableString(hourly.us_aqi_ozone[i]),
+      aqiNo2: nullableString(hourly.us_aqi_nitrogen_dioxide[i]),
+      aqiSo2: nullableString(hourly.us_aqi_sulphur_dioxide[i]),
+      aqiCo: nullableString(hourly.us_aqi_carbon_monoxide[i]),
     });
   }
 

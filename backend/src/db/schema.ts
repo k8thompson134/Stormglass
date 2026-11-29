@@ -111,6 +111,16 @@ export const airQualityData = pgTable(
     co: numeric("co", { precision: 8, scale: 2 }).notNull(), // ppb
     usAqi: numeric("us_aqi", { precision: 5, scale: 2 }).notNull(),
     europeanAqi: numeric("european_aqi", { precision: 5, scale: 2 }).notNull(),
+    // Nullable: rows fetched before these were added have none of them.
+    mainPollutant: text("main_pollutant"), // highest per-pollutant US AQI sub-index
+    dust: numeric("dust", { precision: 7, scale: 2 }), // µg/m³
+    // Per-pollutant US AQI sub-indices; the headline usAqi is their max.
+    aqiPm25: numeric("aqi_pm25", { precision: 5, scale: 2 }),
+    aqiPm10: numeric("aqi_pm10", { precision: 5, scale: 2 }),
+    aqiOzone: numeric("aqi_ozone", { precision: 5, scale: 2 }),
+    aqiNo2: numeric("aqi_no2", { precision: 5, scale: 2 }),
+    aqiSo2: numeric("aqi_so2", { precision: 5, scale: 2 }),
+    aqiCo: numeric("aqi_co", { precision: 5, scale: 2 }),
   },
   (table) => ({
     userIdTimestampIdx: index("air_quality_data_user_id_timestamp_idx").on(
@@ -307,3 +317,4 @@ export const pushNotificationLog = pgTable(
     ).on(table.subscriptionId, table.createdAt),
   }),
 );
+

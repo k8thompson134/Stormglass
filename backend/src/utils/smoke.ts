@@ -30,6 +30,18 @@ const SMOKE_PM25_MIN = 20;
 // Below this delta, hour-to-hour PM2.5 noise shouldn't be read as a real trend.
 const TREND_NOISE_FLOOR_UGM3 = 3;
 
+export function looksLikeWildfireSmoke(
+  row: Pick<SmokeTrendRow, "pm25" | "pm10" | "no2" | "so2">,
+): boolean {
+  const pmRatio = row.pm10 > 0 ? row.pm25 / row.pm10 : 0;
+  return (
+    row.pm25 >= SMOKE_PM25_MIN &&
+    pmRatio >= SMOKE_PM_RATIO_MIN &&
+    row.no2 <= SMOKE_NO2_MAX_PPB &&
+    row.so2 <= SMOKE_SO2_MAX_PPB
+  );
+}
+
 export function analyzeSmokeTrend(
   pastRows: SmokeTrendRow[],
   futureRows: SmokeTrendRow[],
@@ -58,12 +70,7 @@ export function analyzeSmokeTrend(
     }
   }
 
-  const pmRatio = current.pm10 > 0 ? current.pm25 / current.pm10 : 0;
-  const likelyWildfireSmoke =
-    current.pm25 >= SMOKE_PM25_MIN &&
-    pmRatio >= SMOKE_PM_RATIO_MIN &&
-    current.no2 <= SMOKE_NO2_MAX_PPB &&
-    current.so2 <= SMOKE_SO2_MAX_PPB;
+  const likelyWildfireSmoke = looksLikeWildfireSmoke(current);
 
   return {
     direction,
