@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { fetchAQIBurden, type AQIBurdenSummary } from "../services/api";
+import {
+  fetchAQIBurden,
+  type AQIBurdenSummary,
+  type AqiCause,
+} from "../services/api";
 import {
   CATEGORY_ORDER,
   AQI_CATEGORY_THEME,
@@ -13,6 +17,17 @@ interface Props {
   // silently defaulting to Moderate regardless of what the user actually chose.
   sensitivity: AqiSensitivity;
 }
+
+const CAUSE_SHORT_LABEL: Record<AqiCause, string> = {
+  wildfire_smoke: "Smoke",
+  dust: "Dust",
+  smog: "Smog",
+  traffic_industry: "Traffic/industry",
+};
+
+// Pollutant data only exists from when it started being stored, so the cause
+// breakdown waits for a few labeled days instead of showing early zeros as a claim.
+const MIN_DAYS_WITH_SOURCE = 3;
 
 export default function AQISeasonSummary({ sensitivity }: Props) {
   const [summary, setSummary] = useState<AQIBurdenSummary | null>(null);
@@ -76,6 +91,13 @@ export default function AQISeasonSummary({ sensitivity }: Props) {
   // Days at each category, in worst-to-best order, skipping empty tiers -- shows the
   // actual spread of a swingy season (e.g. mostly Good with a couple Hazardous spikes)
   // rather than collapsing everything into a single above/below-100 count.
+  const { daysWithSource, byCause } = summary;
+  const causeBreakdown = (Object.keys(CAUSE_SHORT_LABEL) as AqiCause[])
+    .map((cause) => ({ cause, days: byCause?.[cause] ?? 0 }))
+    .filter((c) => c.days > 0)
+    .sort((a, b) => b.days - a.days);
+  const showCauses = (daysWithSource ?? 0) >= MIN_DAYS_WITH_SOURCE;
+
   const breakdown = [...CATEGORY_ORDER]
     .reverse()
     .map((category) => ({ category, days: byCategory?.[category] ?? 0 }))
@@ -124,6 +146,31 @@ export default function AQISeasonSummary({ sensitivity }: Props) {
             ))}
           </div>
         </>
+      )}
+
+      {showCauses && (
+        <div className="mt-3 pt-3 border-t border-gray-700/30">
+          <p className="text-[11px] text-gray-400">
+            Main cause on each day's worst hour, {daysWithSource} of{" "}
+            {totalDaysTracked} days with pollutant data:
+          </p>
+          {causeBreakdown.length > 0 ? (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
+              {causeBreakdown.map((c) => (
+                <span
+                  key={c.cause}
+                  className="text-[10px] font-mono text-gray-300"
+                >
+                  {CAUSE_SHORT_LABEL[c.cause]}: {c.days}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[10px] font-mono text-gray-500 mt-1.5">
+              No smoke, dust, smog or traffic pattern on those days
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import CurrentConditions from "./components/CurrentConditions";
 import PressureChart from "./components/PressureChart";
 import AQIForecastChart from "./components/AQIForecastChart";
 import AQISeasonSummary from "./components/AQISeasonSummary";
+import AirSourceCard from "./components/AirSourceCard";
 import AqiSensitivityAnnouncement from "./components/AqiSensitivityAnnouncement";
 import HealthImpact from "./components/HealthImpact";
 import Settings from "./components/Settings";
@@ -532,6 +533,7 @@ function App() {
         {healthToggles.aqi && (
           <div className="mb-6 space-y-4">
             <AQIForecastChart sensitivity={aqiSensitivity} />
+            <AirSourceCard aqi={current?.aqi} />
             <AQISeasonSummary sensitivity={aqiSensitivity} />
           </div>
         )}

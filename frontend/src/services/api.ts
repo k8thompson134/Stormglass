@@ -69,6 +69,8 @@ export interface CurrentWeather {
       next24hPeakAt: string | null;
       likelyWildfireSmoke: boolean;
     } | null;
+    source: AqiSource | null;
+    subIndices: Record<Pollutant, number | null> | null;
   } | null;
   geomagnetic: {
     kpIndex: number;
@@ -81,6 +83,17 @@ export interface CurrentWeather {
     weedIndex: number;
     moldIndex: number;
   } | null;
+}
+
+export type Pollutant = "pm25" | "pm10" | "ozone" | "no2" | "so2" | "co";
+export type AqiCause = "wildfire_smoke" | "dust" | "smog" | "traffic_industry";
+
+export interface AqiSource {
+  mainPollutant: Pollutant;
+  cause: AqiCause | null;
+  pollutantLabel: string;
+  causeLabel: string | null;
+  summary: string;
 }
 
 export interface WeatherPoint {
@@ -163,6 +176,7 @@ export interface AQICategoryCrossing {
   toCategory: AqiCategory;
   at: string;
   usAqi: number;
+  source: AqiSource | null;
 }
 
 export interface AQIForecast {
@@ -172,6 +186,7 @@ export interface AQIForecast {
   safeWindows: AQISafeWindow[];
   nextSafeWindow: AQISafeWindow | null;
   categoryCrossing: AQICategoryCrossing | null;
+  currentSource: AqiSource | null;
 }
 
 export async function fetchAQIForecast(
@@ -196,6 +211,8 @@ export interface AQIBurdenSummary {
   totalDaysTracked: number;
   daysAtOrAboveThreshold: number;
   byCategory: Record<AqiCategory, number>;
+  daysWithSource: number;
+  byCause: Record<AqiCause, number>;
   dailyMax: { date: string; maxAqi: number }[];
 }
 

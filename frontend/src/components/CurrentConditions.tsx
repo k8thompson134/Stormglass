@@ -316,6 +316,11 @@ export default function CurrentConditions({
                     </span>
                   )}
                 </div>
+                {data.aqi.source && (
+                  <div className="w-full text-gray-400 text-[11px] sm:text-[10px]">
+                    {data.aqi.source.summary}
+                  </div>
+                )}
               </div>
             );
           })()}

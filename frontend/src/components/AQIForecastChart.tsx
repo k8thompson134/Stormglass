@@ -203,6 +203,7 @@ function AqiOutlookBanner({
           {formatDayTime(crossing.at)}
         </p>
         <p className={`${theme.sub} text-[11px] mt-0.5`}>
+          {crossing.source && <>{crossing.source.summary}. </>}
           Safe until then (AQI {crossing.usAqi}).{" "}
           {guidanceFor(crossing.toCategory)}
         </p>
@@ -254,6 +255,10 @@ function AqiOutlookBanner({
     ? crossing.toCategory
     : (currentCategory ?? ceilingCategory);
   const unsafeTheme = themeFor(peakCategory);
+  // Describe the air at the peak when it's still getting worse, otherwise now.
+  const unsafeSource = worsensFurther
+    ? crossing.source
+    : forecast.currentSource;
   return (
     <div
       className={`rounded-xl border ${unsafeTheme.border} ${unsafeTheme.bg} px-4 py-3 mb-4`}
@@ -276,6 +281,7 @@ function AqiOutlookBanner({
         )}
       </p>
       <p className={`${unsafeTheme.sub} text-[11px] mt-0.5`}>
+        {unsafeSource && <>{unsafeSource.summary}. </>}
         {worsensFurther && (
           <>
             Forecast AQI reaches {crossing.usAqi} then.{" "}
