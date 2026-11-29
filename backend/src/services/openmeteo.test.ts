@@ -93,7 +93,7 @@ describe("fetchWeatherData", () => {
 
   it("skips hours with a null pressure reading entirely", async () => {
     const now = new Date();
-    const past = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+    const past = new Date(now.getTime() - 60 * 60 * 1000).toISOString().slice(0, 16);
     mockFetchOnce({
       ok: true,
       jsonBody: hourlyResponse({ time: [past, past], pressure: [1013, null] }),
@@ -109,7 +109,7 @@ describe("fetchWeatherData", () => {
 
   it("returns 0 and never touches the DB when every hour has a null pressure reading", async () => {
     const now = new Date();
-    const past = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+    const past = new Date(now.getTime() - 60 * 60 * 1000).toISOString().slice(0, 16);
     mockFetchOnce({
       ok: true,
       jsonBody: hourlyResponse({ time: [past], pressure: [null] }),
@@ -126,8 +126,8 @@ describe("fetchWeatherData", () => {
 
   it("splits rows into past (plain insert) vs future (transactional delete+reinsert), counting both", async () => {
     const now = new Date();
-    const pastTime = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
-    const futureTime = new Date(now.getTime() + 60 * 60 * 1000).toISOString();
+    const pastTime = new Date(now.getTime() - 60 * 60 * 1000).toISOString().slice(0, 16);
+    const futureTime = new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 16);
     mockFetchOnce({
       ok: true,
       jsonBody: hourlyResponse({
@@ -154,7 +154,7 @@ describe("fetchWeatherData", () => {
 
   it("does not call db.insert for past rows when there are none, and does not call db.transaction when there are no future rows", async () => {
     const now = new Date();
-    const pastTime = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+    const pastTime = new Date(now.getTime() - 60 * 60 * 1000).toISOString().slice(0, 16);
     mockFetchOnce({
       ok: true,
       jsonBody: hourlyResponse({ time: [pastTime], pressure: [1013] }),

@@ -2,6 +2,7 @@ import { eq, and, gt } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { weatherData } from "../db/schema.js";
 import { logger } from "../logger.js";
+import { parseOpenMeteoUtc } from "../utils/conversions.js";
 
 const BASE_URL = "https://api.open-meteo.com/v1/forecast";
 const FETCH_TIMEOUT_MS = 15_000;
@@ -47,7 +48,9 @@ export async function fetchWeatherData(
   url.searchParams.set("latitude", latitude);
   url.searchParams.set("longitude", longitude);
   url.searchParams.set("hourly", HOURLY_VARS);
-  url.searchParams.set("timezone", "auto");
+  // UTC hour strings, parsed as UTC below. With "auto" they were local times that
+  // the server read as its own (UTC) time, storing every reading hours early.
+  url.searchParams.set("timezone", "GMT");
   url.searchParams.set("past_days", "2");
   url.searchParams.set("forecast_days", "7");
 
@@ -77,7 +80,7 @@ export async function fetchWeatherData(
     rows.push({
       userId,
       location,
-      timestamp: new Date(hourly.time[i]),
+      timestamp: parseOpenMeteoUtc(hourly.time[i]),
       pressure: String(pressure),
       temperature: String(hourly.temperature_2m[i] ?? 0),
       humidity: String(hourly.relative_humidity_2m[i] ?? 0),
