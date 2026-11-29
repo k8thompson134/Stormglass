@@ -96,7 +96,8 @@ export default function Info({ open, onClose }: Props) {
                     </p>
                     <p className="text-[12px] text-gray-400">
                       Each log captures an automatic environmental snapshot
-                      alongside your severity rating and symptom tags.
+                      alongside your severity rating and symptom tags. Missed a
+                      day? Choose Earlier day to log it under the right date.
                     </p>
                   </div>
                   <div>

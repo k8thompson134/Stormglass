@@ -5,22 +5,22 @@ import {
   effectiveAqi as computeEffectiveAqi,
 } from "../utils/aqiCategory";
 
-const POLLUTANT_ORDER: { key: Pollutant; label: string }[] = [
-  { key: "pm25", label: "PM2.5" },
-  { key: "pm10", label: "PM10" },
-  { key: "ozone", label: "Ozone" },
-  { key: "no2", label: "NO₂" },
-  { key: "so2", label: "SO₂" },
-  { key: "co", label: "CO" },
+const POLLUTANT_ORDER: { key: Pollutant; label: string; name: string }[] = [
+  { key: "pm25", label: "PM2.5", name: "Fine particles" },
+  { key: "pm10", label: "PM10", name: "Coarse particles" },
+  { key: "ozone", label: "Ozone", name: "Ozone" },
+  { key: "no2", label: "NO₂", name: "Nitrogen dioxide" },
+  { key: "so2", label: "SO₂", name: "Sulfur dioxide" },
+  { key: "co", label: "CO", name: "Carbon monoxide" },
 ];
 
 const CAUSE_ACTION: Record<AqiCause, string> = {
   wildfire_smoke:
-    "Smoke particles get deep into the lungs. Keep windows closed, run a HEPA filter, and wear an N95 outdoors.",
-  dust: "Close windows while it's dusty. An N95 or well-fitting mask filters dust well.",
-  smog: "Ozone peaks in the afternoon and eases at night, so mornings are the better time to be outside.",
+    "Smoke particles reach deep into the lungs. Keep windows closed, run a HEPA filter if you have one, and wear a well-fitting N95 outdoors.",
+  dust: "Keep windows closed while it's dusty. An N95 or well-fitting mask filters dust well if you need to go out.",
+  smog: "Ozone builds through the afternoon and eases after sunset. Plan time outside for the morning if you can.",
   traffic_industry:
-    "Levels are highest near busy roads and industrial areas. Stay away from them if you can.",
+    "Pollution is highest near busy roads and industrial areas. Avoid them for walks or outdoor exertion today.",
 };
 
 function CauseIcon({ cause }: { cause: AqiCause | null }) {
@@ -102,14 +102,14 @@ export default function AirSourceCard({
   const sensorsWin = hyperlocal != null && hyperlocal.usAqi > aqi.usAqi;
 
   const readings = subIndices
-    ? POLLUTANT_ORDER.flatMap(({ key, label }) => {
+    ? POLLUTANT_ORDER.flatMap(({ key, label, name }) => {
         const model = subIndices[key];
         if (model === null) return [];
         const value =
           key === "pm25" && sensorsWin
             ? Math.max(model, hyperlocal.usAqi)
             : model;
-        return [{ key, label, value: Math.round(value) }];
+        return [{ key, label, name, value: Math.round(value) }];
       })
     : [];
 
@@ -119,20 +119,36 @@ export default function AirSourceCard({
   let trendLine: string | null = null;
   if (particleDriven && smokeTrend?.direction === "worsening") {
     trendLine = smokeTrend.next24hPeakAt
-      ? `Particles have risen over the last 6 hours. Forecast to peak near AQI ${smokeTrend.next24hPeakUsAqi} around ${formatTime(smokeTrend.next24hPeakAt)}.`
-      : "Particles have risen over the last 6 hours.";
+      ? `Particle levels have been climbing for the last 6 hours and should peak near AQI ${smokeTrend.next24hPeakUsAqi} around ${formatTime(smokeTrend.next24hPeakAt)}.`
+      : "Particle levels have been climbing for the last 6 hours.";
   } else if (particleDriven && smokeTrend?.direction === "improving") {
-    trendLine = "Particles have dropped over the last 6 hours.";
+    trendLine = "Particle levels have been easing for the last 6 hours.";
   }
 
   const headline = source.causeLabel ?? `Mostly ${source.pollutantLabel}`;
-  const pollutantSentence = `${source.pollutantLabel.charAt(0).toUpperCase()}${source.pollutantLabel.slice(1)} ${sensorsWin ? "from nearby sensors " : ""}set the current AQI of ${Math.round(currentAqi)}.`;
+  // With a cause, the headline names it and this line names the pollutant; without
+  // one the headline already names the pollutant, so this line says why no cause.
+  const label = source.pollutantLabel;
+  const verb = label.includes("particles") ? "are" : "is";
+  const basis = sensorsWin ? ", based on nearby sensors" : "";
+  const pollutantSentence = source.cause
+    ? `${label.charAt(0).toUpperCase()}${label.slice(1)} ${verb} driving the AQI right now${basis}.`
+    : currentAqi <= 50
+      ? `Air quality is good right now${basis}.`
+      : `No clear smoke, dust or smog pattern right now${basis}.`;
 
   return (
     <div className="bg-[#131d2e] rounded-2xl p-4 sm:p-5 border border-[#1e2d45] shadow-xl">
-      <h2 className="text-gray-300 text-xs font-bold uppercase tracking-wider mb-3">
-        What's in the Air
-      </h2>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h2 className="text-gray-300 text-xs font-bold uppercase tracking-wider">
+          What's in the Air
+        </h2>
+        <span
+          className={`font-bold uppercase px-2 py-0.5 rounded-lg text-[10px] border ${theme.bg} ${theme.text} ${theme.border}`}
+        >
+          AQI {Math.round(currentAqi)} · {theme.shortLabel}
+        </span>
+      </div>
 
       {/* One column on phones; on wide screens the readings move to a right column
           beside the summary instead of stretching across the full width. */}
@@ -169,6 +185,8 @@ export default function AirSourceCard({
                 return (
                   <div
                     key={r.key}
+                    title={`${r.name}: AQI ${r.value}`}
+                    aria-label={`${r.name}: AQI ${r.value}${isMain ? ", driving the overall AQI" : ""}`}
                     className={`rounded-lg p-2.5 border ${isMain ? `${readingTheme.bg} ${readingTheme.border}` : "bg-gray-900/40 border-gray-700/30"}`}
                   >
                     <p className="text-[10px] text-gray-400 font-mono uppercase tracking-widest">
@@ -181,7 +199,7 @@ export default function AirSourceCard({
                     </p>
                     {r.key === "pm25" && sensorsWin && (
                       <p className="text-[10px] text-sky-300/80 font-mono uppercase tracking-widest">
-                        Sensor
+                        Live sensor
                       </p>
                     )}
                   </div>
@@ -189,7 +207,7 @@ export default function AirSourceCard({
               })}
             </div>
             <p className="text-[10px] text-gray-500 mt-2">
-              AQI for each pollutant. The highest one sets the overall AQI.
+              Each pollutant's own AQI. The highest one sets the overall number.
             </p>
           </div>
         )}

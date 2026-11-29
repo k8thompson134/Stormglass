@@ -151,8 +151,8 @@ export default function AQISeasonSummary({ sensitivity }: Props) {
       {showCauses && (
         <div className="mt-3 pt-3 border-t border-gray-700/30">
           <p className="text-[11px] text-gray-400">
-            Main cause on each day's worst hour, {daysWithSource} of{" "}
-            {totalDaysTracked} days with pollutant data:
+            What drove each day's worst hour ({daysWithSource} of{" "}
+            {totalDaysTracked} days have pollutant data):
           </p>
           {causeBreakdown.length > 0 ? (
             <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
@@ -167,7 +167,7 @@ export default function AQISeasonSummary({ sensitivity }: Props) {
             </div>
           ) : (
             <p className="text-[10px] font-mono text-gray-500 mt-1.5">
-              No smoke, dust, smog or traffic pattern on those days
+              None of those days had a clear smoke, dust, smog or traffic cause
             </p>
           )}
         </div>

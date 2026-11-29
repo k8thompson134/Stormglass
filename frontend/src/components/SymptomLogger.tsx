@@ -197,6 +197,12 @@ export default function SymptomLogger({
                 />
               )}
             </div>
+            {entryDate !== null && (
+              <p className="text-[11px] text-gray-500 mt-2">
+                Saved under the day you pick and matched to that day's air
+                quality.
+              </p>
+            )}
           </div>
 
           {/* Severity */}
